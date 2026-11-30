@@ -1,5 +1,5 @@
 #!/bin/bash
-# Release script for BPL Tools
+# Release script for PointFive Tools
 
 set -e
 
@@ -60,5 +60,5 @@ echo "  - Build installers for all platforms"
 echo "  - Upload the installers"
 echo "  - Create a GitHub release with download links"
 echo ""
-echo "Check the progress at: https://github.com/BPL-v2/tools/actions"
-echo "Release will be available at: https://github.com/BPL-v2/tools/releases/tag/$VERSION"
+echo "Check the progress at: https://github.com/MagnificentPako/pointfive-tools/actions"
+echo "Release will be available at: https://github.com/MagnificentPako/pointfive-tools/releases/tag/$VERSION"

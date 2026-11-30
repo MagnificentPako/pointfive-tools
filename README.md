@@ -31,6 +31,16 @@ npm test
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
+## Releasing
+
+Push a version tag and GitHub Actions builds installers for Windows, Linux and macOS (Intel and Apple Silicon) and attaches them to a release on this repository:
+
+```bash
+./release.sh v0.1.0
+```
+
+Team Leaders download their installer from the Releases page. Builds read the Supabase URL and publishable key from this repository's Actions variables `POINTFIVE_SUPABASE_URL` and `POINTFIVE_SUPABASE_KEY`; the build fails early if the key is missing. Installers are unsigned, so Windows SmartScreen and macOS Gatekeeper warn on first start.
+
 ## Backend
 
 Talks to the `bpl` Edge Function of the PointFive repo (`<supabase url>/functions/v1/bpl`), which serves the same three endpoints the original app used.

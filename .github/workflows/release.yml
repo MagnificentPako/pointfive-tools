@@ -30,6 +30,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Require the PointFive backend settings
+        shell: bash
+        env:
+          POINTFIVE_SUPABASE_KEY: ${{ vars.POINTFIVE_SUPABASE_KEY }}
+        # Without the key the app builds fine but cannot sign anyone in.
+        run: test -n "$POINTFIVE_SUPABASE_KEY" || { echo "Set the POINTFIVE_SUPABASE_KEY repository variable"; exit 1; }
+
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
