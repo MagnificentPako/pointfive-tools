@@ -76,24 +76,19 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Signs the updater artifacts; the public key is in tauri.conf.json
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Public by design; they ship in the PointFive website's bundle too
+          POINTFIVE_SUPABASE_URL: ${{ vars.POINTFIVE_SUPABASE_URL }}
+          POINTFIVE_SUPABASE_KEY: ${{ vars.POINTFIVE_SUPABASE_KEY }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: BPL Tools ${{ github.ref_name }}
+          releaseName: PointFive Tools ${{ github.ref_name }}
           releaseBody: |
             ### Quick Start
             1. Download the installer for your platform below
-            2. Install and start BPL Tools
-            3. The application asks for any required credentials when you first use each feature
+            2. Install and start PointFive Tools
+            3. Sign in with Discord and enter your PoE Session ID when asked, then run Guild Stash Logs
 
-            Installed apps update themselves: they offer new releases in-app.
-
-            ### Features
-            - **Check Player Characters**: Verify character names and ascendancies (no credentials required)
-            - **Private League Invites**: Automatically process private league invitations
-            - **Guild Stash Logs**: Sync guild stash changes to the BPL backend
+            Only Team Leaders can upload: the guild is registered to your Team. This app does not update itself.
 
             ### Platform Downloads
             - **Windows**: `.msi` or `-setup.exe`

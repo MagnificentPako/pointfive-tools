@@ -2,11 +2,7 @@ import { ArrowPathIcon, PlayIcon, StopIcon } from "@heroicons/react/24/solid";
 import type { RunMode, Tool } from "../lib/api";
 import { isActive, type ToolState } from "../lib/tool-state";
 import { LogPanel } from "./log-panel";
-import {
-  CharacterReportView,
-  InviteReportView,
-  StashProgressView,
-} from "./reports";
+import { StashProgressView } from "./reports";
 import { StatusBadge } from "./status-badge";
 
 interface ToolPageProps {
@@ -18,7 +14,7 @@ interface ToolPageProps {
 
 export function ToolPage({ tool, state, onStart, onStop }: ToolPageProps) {
   const active = isActive(state);
-  const { status, characterReport, inviteReport, progress } = state;
+  const { status, progress } = state;
 
   return (
     <div className="flex h-full flex-col gap-4">
@@ -58,15 +54,7 @@ export function ToolPage({ tool, state, onStart, onStop }: ToolPageProps) {
           {status.error}
         </div>
       )}
-      {tool.id === "characters" && characterReport && (
-        <CharacterReportView {...characterReport} />
-      )}
-      {tool.id === "invites" && inviteReport && (
-        <InviteReportView {...inviteReport} />
-      )}
-      {tool.id === "stash" && progress && (
-        <StashProgressView progress={progress} />
-      )}
+      {progress && <StashProgressView progress={progress} />}
       <LogPanel logs={state.logs} />
     </div>
   );

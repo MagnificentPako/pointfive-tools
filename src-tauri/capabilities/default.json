@@ -2,16 +2,17 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permissions for the main window",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
-    "updater:default",
-    "process:allow-restart",
     {
       "identifier": "opener:allow-open-url",
       "allow": [
-        { "url": "https://bpl-poe.com/*" },
-        { "url": "https://www.pathofexile.com/*" }
+        {
+          "url": "https://www.pathofexile.com/*"
+        }
       ]
     }
   ]

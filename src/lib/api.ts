@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type Tool = "characters" | "invites" | "stash";
+export type Tool = "stash";
 export type RunMode = "once" | "continuous";
-export type CredentialKind = "poe_session" | "bpl_token";
+export type CredentialKind = "poe_session" | "session";
 export type LogLevel = "info" | "warning" | "error";
 
 export type Status =
@@ -11,25 +11,6 @@ export type Status =
   | { state: "finished" }
   | { state: "stopped" }
   | { state: "failed"; error: string; credential: CredentialKind | null };
-
-export type Mismatch =
-  | { kind: "name"; character: string; level: number; team: string }
-  | {
-      kind: "ascendancy";
-      character: string;
-      level: number;
-      team: string;
-      ascendancy: string;
-    };
-
-export interface InviteReport {
-  league: string;
-  requested: number;
-  accepted_members: number;
-  newly_accepted: string[];
-  unsorted_requests: string[];
-  unsorted_members: string[];
-}
 
 export interface StashProgress {
   percent: number | null;
@@ -41,9 +22,7 @@ export interface StashProgress {
 export type ToolEvent =
   | { type: "status"; status: Status }
   | { type: "log"; level: LogLevel; message: string; time: number }
-  | ({ type: "progress" } & StashProgress)
-  | { type: "character_report"; mismatches: Mismatch[]; time: number }
-  | { type: "invite_report"; report: InviteReport; time: number };
+  | ({ type: "progress" } & StashProgress);
 
 export interface ToolEventEnvelope {
   tool: Tool;
@@ -52,7 +31,7 @@ export interface ToolEventEnvelope {
 
 export interface CredentialStatus {
   poe_session: boolean;
-  bpl_token: boolean;
+  session: boolean;
   plaintext_path: string | null;
 }
 
@@ -61,6 +40,8 @@ export const credentialStatus = () =>
 
 export const saveCredential = (kind: CredentialKind, value: string) =>
   invoke<void>("save_credential", { kind, value });
+
+export const signIn = () => invoke<void>("sign_in");
 
 export const startTool = (tool: Tool, mode: RunMode) =>
   invoke<void>("start_tool", { tool, mode });

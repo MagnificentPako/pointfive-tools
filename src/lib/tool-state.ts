@@ -1,7 +1,5 @@
 import type {
-  InviteReport,
   LogLevel,
-  Mismatch,
   RunMode,
   Status,
   StashProgress,
@@ -24,8 +22,6 @@ export interface ToolState {
   logs: LogLine[];
   nextLogId: number;
   progress: StashProgress | null;
-  characterReport: { mismatches: Mismatch[]; time: number } | null;
-  inviteReport: { report: InviteReport; time: number } | null;
 }
 
 export type ToolStates = Record<Tool, ToolState>;
@@ -41,13 +37,9 @@ const initialToolState: ToolState = {
   logs: [],
   nextLogId: 0,
   progress: null,
-  characterReport: null,
-  inviteReport: null,
 };
 
 export const initialToolStates: ToolStates = {
-  characters: initialToolState,
-  invites: initialToolState,
   stash: initialToolState,
 };
 
@@ -79,16 +71,6 @@ function applyEvent(state: ToolState, { event }: ToolEventEnvelope): ToolState {
       const { type: _, ...progress } = event;
       return { ...state, progress };
     }
-    case "character_report":
-      return {
-        ...state,
-        characterReport: { mismatches: event.mismatches, time: event.time },
-      };
-    case "invite_report":
-      return {
-        ...state,
-        inviteReport: { report: event.report, time: event.time },
-      };
   }
 }
 

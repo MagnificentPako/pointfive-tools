@@ -1,9 +1,23 @@
 use reqwest::{Client, RequestBuilder};
 
-pub const BPL_BASE_URL: &str = "https://bpl-poe.com/api";
+/// The PointFive Supabase project. Both values are public by design (they ship
+/// in the website's bundle); set them when building to target another project,
+/// e.g. the local stack: POINTFIVE_SUPABASE_URL=http://127.0.0.1:54321
+pub const SUPABASE_URL: &str = match option_env!("POINTFIVE_SUPABASE_URL") {
+    Some(url) => url,
+    None => "https://rdlxrvunuddspbjuyrnl.supabase.co",
+};
+pub const SUPABASE_KEY: &str = match option_env!("POINTFIVE_SUPABASE_KEY") {
+    Some(key) => key,
+    None => "",
+};
 
-const USER_AGENT: &str = "Contact: liberatorist@gmail.com";
+/// The slice of the BPL API that PointFive's `bpl` Edge Function serves.
+pub fn bpl_base_url() -> String {
+    format!("{SUPABASE_URL}/functions/v1/bpl")
+}
 
+const USER_AGENT: &str = "BPL PointFive Tools";
 pub fn client() -> Result<Client, reqwest::Error> {
     Client::builder().user_agent(USER_AGENT).build()
 }

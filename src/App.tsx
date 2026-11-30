@@ -5,7 +5,6 @@ import logo from "./assets/bpl-logo.png";
 import { CredentialDialog } from "./components/credential-dialog";
 import { SettingsPage } from "./components/settings-page";
 import { ThemeToggle } from "./components/theme-toggle";
-import { UpdateBanner } from "./components/update-banner";
 import { ToolPage } from "./components/tool-page";
 import type { Tool } from "./lib/api";
 import { isActive } from "./lib/tool-state";
@@ -15,7 +14,7 @@ import { useTools } from "./lib/use-tools";
 type Page = Tool | "settings";
 
 export function App() {
-  const [page, setPage] = useState<Page>("characters");
+  const [page, setPage] = useState<Page>("stash");
   const { states, start, stop, credentialRequest, clearCredentialRequest } =
     useTools();
   const tool = TOOLS.find(({ id }) => id === page);
@@ -25,7 +24,7 @@ export function App() {
       <nav className="flex w-64 shrink-0 flex-col border-r-2 border-base-content/20 bg-base-200">
         <div className="flex items-center gap-3 p-4">
           <img src={logo} alt="" className="h-10" />
-          <h1 className="text-lg font-bold">BPL Tools!</h1>
+          <h1 className="text-lg font-bold">PointFive Tools</h1>
         </div>
         <ul className="menu w-full flex-1">
           {TOOLS.map(({ id, name }) => (
@@ -61,7 +60,6 @@ export function App() {
       </nav>
 
       <main className="flex-1 overflow-y-auto p-6">
-        <UpdateBanner />
         {tool ? (
           <ToolPage
             tool={tool}

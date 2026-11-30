@@ -9,7 +9,6 @@ describe("toolReducer", () => {
       event: { type: "status", status: { state: "running" } },
     });
     expect(isActive(next.stash)).toBe(true);
-    expect(isActive(next.invites)).toBe(false);
   });
 
   it("caps the log and keeps ids unique", () => {
@@ -17,11 +16,11 @@ describe("toolReducer", () => {
     for (let i = 0; i < 510; i++) {
       states = toolReducer(states, {
         type: "event",
-        tool: "invites",
+        tool: "stash",
         event: { type: "log", level: "info", message: `${i}`, time: i },
       });
     }
-    const { logs } = states.invites;
+    const { logs } = states.stash;
     expect(logs).toHaveLength(500);
     expect(logs[0].message).toBe("10");
     expect(logs[499].id).toBe(509);
@@ -53,10 +52,10 @@ describe("toolReducer", () => {
   it("logs a failed start", () => {
     const next = toolReducer(initialToolStates, {
       type: "start_failed",
-      tool: "characters",
+      tool: "stash",
       error: "This tool is already running",
       time: 1,
     });
-    expect(next.characters.logs[0].level).toBe("error");
+    expect(next.stash.logs[0].level).toBe("error");
   });
 });

@@ -1,4 +1,4 @@
-import type { InviteReport, Mismatch, StashProgress } from "../lib/api";
+import type { StashProgress } from "../lib/api";
 import { formatDateTime } from "../lib/format";
 
 function Section({
@@ -20,94 +20,6 @@ function Section({
       </div>
       {children}
     </section>
-  );
-}
-
-export function CharacterReportView({
-  mismatches,
-  time,
-}: {
-  mismatches: Mismatch[];
-  time: number;
-}) {
-  return (
-    <Section
-      title={
-        mismatches.length === 1
-          ? "1 mismatch"
-          : `${mismatches.length} mismatches`
-      }
-      time={time}
-    >
-      {mismatches.length === 0 ? (
-        <p className="text-sm text-success">No mismatches found.</p>
-      ) : (
-        <table className="table table-sm">
-          <thead>
-            <tr>
-              <th>Character</th>
-              <th>Level</th>
-              <th>Team</th>
-              <th>Problem</th>
-            </tr>
-          </thead>
-          <tbody>
-            {mismatches.map((mismatch) => (
-              <tr key={`${mismatch.kind}-${mismatch.character}`}>
-                <td>{mismatch.character}</td>
-                <td>{mismatch.level}</td>
-                <td>{mismatch.team}</td>
-                <td>
-                  {mismatch.kind === "name"
-                    ? "Name does not contain the team abbreviation"
-                    : `Invalid ascendancy: ${mismatch.ascendancy}`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Section>
-  );
-}
-
-function NameList({ title, names }: { title: string; names: string[] }) {
-  if (names.length === 0) return null;
-  return (
-    <div>
-      <p className="text-sm font-medium">
-        {title} ({names.length})
-      </p>
-      <p className="text-sm break-words opacity-70">{names.join(", ")}</p>
-    </div>
-  );
-}
-
-export function InviteReportView({
-  report,
-  time,
-}: {
-  report: InviteReport;
-  time: number;
-}) {
-  return (
-    <Section title={report.league} time={time}>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm">
-          {report.requested} requested invites, {report.accepted_members}{" "}
-          accepted members
-        </p>
-        <NameList title="Accepted now" names={report.newly_accepted} />
-        <NameList
-          title="Requesting but not sorted yet"
-          names={report.unsorted_requests}
-        />
-        <NameList
-          title="Accepted but not sorted"
-          names={report.unsorted_members}
-        />
-      </div>
-    </Section>
   );
 }
 

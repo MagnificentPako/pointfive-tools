@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "BPL Tools",
+  "productName": "PointFive Tools",
   "version": "0.1.0",
-  "identifier": "com.bpl-poe.tools",
+  "identifier": "com.bpl-pointfive.tools",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "BPL Tools",
+        "title": "PointFive Tools",
         "width": 1100,
         "height": 760,
         "minWidth": 800,
@@ -34,17 +34,6 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "createUpdaterArtifacts": true
-  },
-  "plugins": {
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM5Q0MxNzYxMkEwNDNFQjcKUldTM1BnUXFZUmZNeVMzRVNsV25kQlg3Vy9qbUFmNW9GYUdGa05CbER1UWNGYkg5bWdCbXNvakEK",
-      "endpoints": [
-        "https://github.com/BPL-v2/tools/releases/latest/download/latest.json"
-      ],
-      "windows": {
-        "installMode": "passive"
-      }
-    }
+    "createUpdaterArtifacts": false
   }
 }

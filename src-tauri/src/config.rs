@@ -8,13 +8,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 const CONFIG_FILE: &str = "bpl-config.txt";
-const KEYRING_SERVICE: &str = "com.bpl-poe.tools";
-const KINDS: [CredentialKind; 2] = [CredentialKind::PoeSession, CredentialKind::BplToken];
+const KEYRING_SERVICE: &str = "com.bpl-pointfive.tools";
+const KINDS: [CredentialKind; 2] = [CredentialKind::PoeSession, CredentialKind::Session];
 
 #[derive(Debug, Serialize)]
 pub struct CredentialStatus {
     poe_session: bool,
-    bpl_token: bool,
+    session: bool,
     /// Set when no system keychain is available and values are kept in this file
     plaintext_path: Option<String>,
 }
@@ -122,7 +122,7 @@ impl Credentials {
     pub fn status(&self) -> CredentialStatus {
         CredentialStatus {
             poe_session: self.get(CredentialKind::PoeSession).is_some(),
-            bpl_token: self.get(CredentialKind::BplToken).is_some(),
+            session: self.get(CredentialKind::Session).is_some(),
             plaintext_path: self
                 .plaintext_path
                 .as_ref()
@@ -285,11 +285,11 @@ mod tests {
     #[test]
     fn migration_moves_values_and_deletes_the_file() {
         let dir = tempfile::tempdir().unwrap();
-        let path = write_config(&dir, "# old\nPOESESSID=abc\nBPL_TOKEN=token\n");
+        let path = write_config(&dir, "# old\nPOESESSID=abc\nPF_REFRESH_TOKEN=token\n");
         let store = MemoryStore::default();
         migrate(&store, std::slice::from_ref(&path));
         assert_eq!(store.get("POESESSID").unwrap().as_deref(), Some("abc"));
-        assert_eq!(store.get("BPL_TOKEN").unwrap().as_deref(), Some("token"));
+        assert_eq!(store.get("PF_REFRESH_TOKEN").unwrap().as_deref(), Some("token"));
         assert!(!path.exists());
     }
 
@@ -346,11 +346,11 @@ mod tests {
     #[test]
     fn credentials_serve_saved_values_and_reject_blank_ones() {
         let credentials = Credentials::open(Box::new(MemoryStore::default()), None);
-        assert_eq!(credentials.get(CredentialKind::BplToken), None);
-        assert!(credentials.save(CredentialKind::BplToken, "  ").is_err());
-        credentials.save(CredentialKind::BplToken, " token\n").unwrap();
+        assert_eq!(credentials.get(CredentialKind::Session), None);
+        assert!(credentials.save(CredentialKind::Session, "  ").is_err());
+        credentials.save(CredentialKind::Session, " token\n").unwrap();
         assert_eq!(
-            credentials.get(CredentialKind::BplToken).as_deref(),
+            credentials.get(CredentialKind::Session).as_deref(),
             Some("token")
         );
     }
@@ -360,7 +360,7 @@ mod tests {
     #[ignore = "needs a system keychain"]
     fn round_trips_through_the_system_keychain() {
         let store = KeyringStore {
-            service: "com.bpl-poe.tools.test",
+            service: "com.bpl-pointfive.tools.test",
         };
         store.set("round-trip", "value").unwrap();
         let read = store.get("round-trip");

@@ -1,6 +1,7 @@
 import type { CredentialRequest } from "../lib/use-tools";
 import { CREDENTIALS } from "../lib/tools";
 import { CredentialForm } from "./credential-form";
+import { SignIn } from "./sign-in";
 
 interface CredentialDialogProps {
   request: CredentialRequest;
@@ -20,14 +21,22 @@ export function CredentialDialog({
           {CREDENTIALS[request.kind].name} needed
         </h3>
         <p className="mb-4 text-sm opacity-70">{request.reason}</p>
-        <CredentialForm
-          key={request.kind}
-          kind={request.kind}
-          submitLabel="Save and retry"
-          guideOpen
-          onSaved={onSaved}
-          onCancel={onClose}
-        />
+        {request.kind === "session" ? (
+          <SignIn
+            label="Sign in with Discord and retry"
+            onSignedIn={onSaved}
+            onCancel={onClose}
+          />
+        ) : (
+          <CredentialForm
+            key={request.kind}
+            kind={request.kind}
+            submitLabel="Save and retry"
+            guideOpen
+            onSaved={onSaved}
+            onCancel={onClose}
+          />
+        )}
       </div>
     </dialog>
   );

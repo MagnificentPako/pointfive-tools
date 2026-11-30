@@ -1,9 +1,8 @@
+use crate::auth::Auth;
 use crate::config::Credentials;
 use crate::error::{CredentialKind, ToolError};
 use crate::http;
 use crate::tools;
-use crate::tools::characters::Mismatch;
-use crate::tools::invites::InviteReport;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -18,8 +17,6 @@ const INTERVAL: Duration = Duration::from_secs(5 * 60);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tool {
-    Characters,
-    Invites,
     Stash,
 }
 
@@ -62,8 +59,6 @@ pub enum ToolEvent {
         rate_limit: String,
         uploaded_entries: u64,
     },
-    CharacterReport { mismatches: Vec<Mismatch>, time: u64 },
-    InviteReport { report: InviteReport, time: u64 },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -111,6 +106,13 @@ impl Ctx {
 
     pub fn warn(&self, message: impl Into<String>) {
         self.log(LogLevel::Warning, message);
+    }
+
+    /// A valid access token for the PointFive backend, refreshed when it is about to expire.
+    pub async fn bpl_token(&self) -> Result<String, ToolError> {
+        let auth = self.app.state::<Auth>();
+        auth.access_token(&self.http, &self.app.state::<Credentials>())
+            .await
     }
 
     pub fn credential(&self, kind: CredentialKind) -> Result<String, ToolError> {

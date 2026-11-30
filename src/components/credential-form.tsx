@@ -46,14 +46,16 @@ export function CredentialForm({
           {credential.warning && (
             <p className="text-warning">{credential.warning}</p>
           )}
-          <button
-            type="button"
-            className="btn self-start btn-primary btn-sm"
-            onClick={() => void openUrl(credential.link.url)}
-          >
-            <ArrowTopRightOnSquareIcon className="size-4" />
-            {credential.link.label}
-          </button>
+          {credential.link && (
+            <button
+              type="button"
+              className="btn self-start btn-primary btn-sm"
+              onClick={() => void openUrl(credential.link!.url)}
+            >
+              <ArrowTopRightOnSquareIcon className="size-4" />
+              {credential.link.label}
+            </button>
+          )}
           {credential.steps && (
             <ol className="list-inside list-decimal space-y-1">
               {credential.steps.map((step) => (

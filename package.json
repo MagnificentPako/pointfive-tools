@@ -1,5 +1,5 @@
 {
-  "name": "bpl-tools",
+  "name": "pointfive-tools",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -14,8 +14,6 @@
     "@heroicons/react": "^2.2.0",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-opener": "^2.7.2",
-    "@tauri-apps/plugin-process": "^2.4.0",
-    "@tauri-apps/plugin-updater": "^2.14.1",
     "clsx": "^2.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

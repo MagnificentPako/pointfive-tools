@@ -6,8 +6,9 @@ import {
 } from "../lib/api";
 import { CREDENTIALS } from "../lib/tools";
 import { CredentialForm } from "./credential-form";
+import { SignIn } from "./sign-in";
 
-const KINDS: CredentialKind[] = ["bpl_token", "poe_session"];
+const KINDS: CredentialKind[] = ["session", "poe_session"];
 
 export function SettingsPage() {
   const [status, setStatus] = useState<CredentialStatus | null>(null);
@@ -51,11 +52,24 @@ export function SettingsPage() {
                   status[kind] ? "badge badge-success" : "badge badge-warning"
                 }
               >
-                {status[kind] ? "Set" : "Not set"}
+                {status[kind]
+                  ? kind === "session"
+                    ? "Signed in"
+                    : "Set"
+                  : kind === "session"
+                    ? "Not signed in"
+                    : "Not set"}
               </span>
             )}
           </div>
-          <CredentialForm kind={kind} submitLabel="Save" onSaved={refresh} />
+          {kind === "session" ? (
+            <SignIn
+              label={status?.session ? "Sign in again" : "Sign in with Discord"}
+              onSignedIn={refresh}
+            />
+          ) : (
+            <CredentialForm kind={kind} submitLabel="Save" onSaved={refresh} />
+          )}
         </section>
       ))}
     </div>

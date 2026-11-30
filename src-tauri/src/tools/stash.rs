@@ -1,7 +1,7 @@
 use super::guild_info::{GuildInfo, fetch_guild_info};
 use super::rate_limiter::RateLimiter;
 use crate::error::{CredentialKind, ToolError, check_bpl_response};
-use crate::http::{self, BPL_BASE_URL};
+use crate::http::{self, bpl_base_url};
 use crate::jobs::{Ctx, ToolEvent, now_ms};
 use reqwest::header::RETRY_AFTER;
 use reqwest::{Response, StatusCode};
@@ -38,7 +38,6 @@ struct AddResponse {
 struct Session<'a> {
     ctx: &'a Ctx,
     poe_session: String,
-    bpl_token: String,
     guild_id: i64,
     limiter: RateLimiter,
     league_start: i64,
@@ -96,20 +95,20 @@ fn check_history_response(response: &Response) -> Result<(), ToolError> {
 }
 
 async fn register_guild(ctx: &Ctx, token: &str, guild: &GuildInfo) -> Result<(), ToolError> {
-    let url = format!("{BPL_BASE_URL}/current/guilds/{}", guild.id);
+    let url = format!("{}/current/guilds/{}", bpl_base_url(), guild.id);
     let request = http::with_bpl_token(ctx.http.put(url), token).json(guild);
     let response = request.send().await?;
     let status = response.status();
     if status == StatusCode::UNAUTHORIZED {
         return Err(ToolError::credential(
-            CredentialKind::BplToken,
-            "HttpStatusCode: 401 (BPL Token invalid or expired)",
+            CredentialKind::Session,
+            "HttpStatusCode: 401 (sign-in expired or invalid)",
         ));
     }
     if status != StatusCode::OK {
         let body = response.text().await.unwrap_or_default();
         return Err(ToolError::Other(format!(
-            "failed to register guild: {status} - You are not registered as a team lead ({body})"
+            "failed to register guild: {status} - You are not registered as a Team Leader ({body})"
         )));
     }
     Ok(())
@@ -117,7 +116,7 @@ async fn register_guild(ctx: &Ctx, token: &str, guild: &GuildInfo) -> Result<(),
 
 async fn connect(ctx: &Ctx) -> Result<Session<'_>, ToolError> {
     let poe_session = ctx.credential(CredentialKind::PoeSession)?;
-    let bpl_token = ctx.credential(CredentialKind::BplToken)?;
+    let bpl_token = ctx.bpl_token().await?;
     let guild = fetch_guild_info(&ctx.http, &poe_session)
         .await
         .map_err(|error| error.context("Failed to fetch guild info"))?;
@@ -125,7 +124,8 @@ async fn connect(ctx: &Ctx) -> Result<Session<'_>, ToolError> {
     register_guild(ctx, &bpl_token, &guild).await?;
 
     let url = format!(
-        "{BPL_BASE_URL}/current/guilds/{}/stash-history/latest_timestamp",
+        "{}/current/guilds/{}/stash-history/latest_timestamp",
+        bpl_base_url(),
         guild.id
     );
     let request = http::with_bpl_token(ctx.http.get(url), &bpl_token);
@@ -141,7 +141,6 @@ async fn connect(ctx: &Ctx) -> Result<Session<'_>, ToolError> {
     Ok(Session {
         ctx,
         poe_session,
-        bpl_token,
         guild_id: guild.id,
         limiter: RateLimiter::new(),
         league_start: timestamps.league_start,
@@ -165,10 +164,12 @@ impl Session<'_> {
 
     async fn upload(&mut self, body: Vec<u8>) -> Result<(), ToolError> {
         let url = format!(
-            "{BPL_BASE_URL}/current/guilds/{}/stash-history",
+            "{}/current/guilds/{}/stash-history",
+            bpl_base_url(),
             self.guild_id
         );
-        let request = http::with_bpl_token(self.ctx.http.post(url), &self.bpl_token)
+        let token = self.ctx.bpl_token().await?;
+        let request = http::with_bpl_token(self.ctx.http.post(url), &token)
             .header("Content-Type", "application/json")
             .body(body);
         let added: AddResponse = check_bpl_response(request.send().await?)

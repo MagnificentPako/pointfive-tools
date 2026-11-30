@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum CredentialKind {
     PoeSession,
-    BplToken,
+    /// The PointFive sign-in; what is stored is its refresh token.
+    Session,
 }
 
 impl CredentialKind {
@@ -13,14 +14,14 @@ impl CredentialKind {
     pub fn config_key(self) -> &'static str {
         match self {
             CredentialKind::PoeSession => "POESESSID",
-            CredentialKind::BplToken => "BPL_TOKEN",
+            CredentialKind::Session => "PF_REFRESH_TOKEN",
         }
     }
 
     pub fn display_name(self) -> &'static str {
         match self {
             CredentialKind::PoeSession => "PoE Session ID",
-            CredentialKind::BplToken => "BPL Token",
+            CredentialKind::Session => "PointFive sign-in",
         }
     }
 }
@@ -72,13 +73,21 @@ impl From<serde_json::Error> for ToolError {
     }
 }
 
-/// Fails on non-2xx BPL responses, treating 401 and 403 as an invalid token.
+/// Fails on non-2xx BPL responses. 401 means the sign-in is no longer good; 403
+/// is the backend saying this person may not do that, which signing in again
+/// would not fix.
 pub fn check_bpl_response(response: Response) -> Result<Response, ToolError> {
     let status = response.status();
-    if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
+    if status == StatusCode::UNAUTHORIZED {
         return Err(ToolError::credential(
-            CredentialKind::BplToken,
-            format!("HttpStatusCode: {} (BPL Token invalid or expired)", status.as_u16()),
+            CredentialKind::Session,
+            "HttpStatusCode: 401 (sign-in expired or invalid)",
+        ));
+    }
+    if status == StatusCode::FORBIDDEN {
+        return Err(ToolError::Fatal(
+            "HttpStatusCode: 403 (you are not a Team Leader of the Team this guild is registered to)"
+                .to_string(),
         ));
     }
     if !status.is_success() {
