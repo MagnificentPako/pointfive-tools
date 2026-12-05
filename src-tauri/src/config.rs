@@ -40,10 +40,22 @@ impl SecretStore for KeyringStore {
     }
 
     fn set(&self, key: &str, value: &str) -> Result<(), String> {
-        Entry::new(self.service, key)
+        new_entry(self.service, key)
             .and_then(|entry| entry.set_password(value))
             .map_err(|error| error.to_string())
     }
+}
+
+/// The Windows store defaults to enterprise persistence, which CredWriteW
+/// rejects on some machines ("Windows error code 8"); local always works.
+#[cfg(windows)]
+fn new_entry(service: &str, key: &str) -> keyring::Result<Entry> {
+    Entry::new_with_modifiers(service, key, &HashMap::from([("persistence", "Local")]))
+}
+
+#[cfg(not(windows))]
+fn new_entry(service: &str, key: &str) -> keyring::Result<Entry> {
+    Entry::new(service, key)
 }
 
 /// Fallback for systems without a keychain, e.g. Linux without a Secret Service.
