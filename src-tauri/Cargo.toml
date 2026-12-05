@@ -23,6 +23,9 @@ tauri-plugin-opener = "2.7.2"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["time", "net", "io-util", "sync"] }
 
+[target.'cfg(windows)'.dependencies]
+keyring-core = "1.0"
+
 [build-dependencies]
 tauri-build = { version = "2.7.4", features = [] }
 

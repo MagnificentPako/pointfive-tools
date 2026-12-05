@@ -50,7 +50,14 @@ impl SecretStore for KeyringStore {
 /// rejects on some machines ("Windows error code 8"); local always works.
 #[cfg(windows)]
 fn new_entry(service: &str, key: &str) -> keyring::Result<Entry> {
-    Entry::new_with_modifiers(service, key, &HashMap::from([("persistence", "Local")]))
+    // Entry::new initialises the default store lazily; new_with_modifiers needs it ready
+    Entry::new(service, key)?;
+    let inner = keyring_core::Entry::new_with_modifiers(
+        service,
+        key,
+        &HashMap::from([("persistence", "Local")]),
+    )?;
+    Ok(Entry { inner })
 }
 
 #[cfg(not(windows))]
