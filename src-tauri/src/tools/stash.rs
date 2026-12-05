@@ -46,16 +46,19 @@ struct Session<'a> {
     backfill_from: Option<i64>,
     /// History newer than this has not been fetched yet
     latest: i64,
+    /// When the running pass began, the top of the history it has to cover
+    pass_start: i64,
     uploaded_entries: u64,
 }
 
-/// How far a walk from the league end back to its start has come. None without valid league times.
-fn progress_percent(league_start: i64, league_end: i64, current: i64) -> Option<u32> {
-    let total = league_end - league_start;
+/// How much of the history from league start to the start of this pass is synced. `unsynced` is the
+/// span of that history still to fetch. None without a valid span.
+fn progress_percent(league_start: i64, pass_start: i64, unsynced: i64) -> Option<u32> {
+    let total = pass_start - league_start;
     if total <= 0 {
         return None;
     }
-    let done = (league_end - current).clamp(0, total);
+    let done = (total - unsynced).clamp(0, total);
     Some((done * 100 / total) as u32)
 }
 
@@ -147,6 +150,7 @@ async fn connect(ctx: &Ctx) -> Result<Session<'_>, ToolError> {
         league_end: timestamps.league_end,
         backfill_from,
         latest,
+        pass_start: timestamps.league_start,
         uploaded_entries: 0,
     })
 }
@@ -181,7 +185,7 @@ impl Session<'_> {
     }
 
     /// Walks the history from newest to oldest, one page at a time.
-    async fn sync_range(&mut self, mut newest: i64, oldest: i64) -> Result<(), ToolError> {
+    async fn sync_range(&mut self, mut newest: i64, oldest: i64, pending: i64) -> Result<(), ToolError> {
         let mut from_id = None;
         loop {
             self.acquire_rate_limit().await;
@@ -218,7 +222,11 @@ impl Session<'_> {
 
             self.upload(body).await?;
             self.ctx.emit(ToolEvent::Progress {
-                percent: progress_percent(self.league_start, self.league_end, current_time),
+                percent: progress_percent(
+                    self.league_start,
+                    self.pass_start,
+                    (current_time - oldest) + pending,
+                ),
                 current_time,
                 rate_limit: self.limiter.state(Instant::now()),
                 uploaded_entries: self.uploaded_entries,
@@ -232,11 +240,14 @@ impl Session<'_> {
     async fn sync(&mut self) -> Result<(), ToolError> {
         let day_after_league_end = self.league_end + DAY_SECONDS;
         let started_at = (now_ms() / 1000) as i64;
+        self.pass_start = started_at;
         if let Some(earliest) = self.backfill_from {
-            self.sync_range(earliest, self.league_start).await?;
+            // Only the newer span is still pending while the older history is fetched
+            let newer = started_at - self.latest;
+            self.sync_range(earliest, self.league_start, newer).await?;
             self.backfill_from = None;
         }
-        self.sync_range(day_after_league_end, self.latest).await?;
+        self.sync_range(day_after_league_end, self.latest, 0).await?;
         self.latest = started_at;
         self.ctx.info(format!(
             "Guild stash sync completed, {} entries uploaded so far",
@@ -261,17 +272,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn progress_counts_from_league_end_towards_start() {
-        assert_eq!(progress_percent(100, 200, 200), Some(0));
-        assert_eq!(progress_percent(100, 200, 150), Some(50));
-        assert_eq!(progress_percent(100, 200, 100), Some(100));
+    fn progress_is_the_synced_share_of_the_history_so_far() {
+        assert_eq!(progress_percent(100, 200, 100), Some(0));
+        assert_eq!(progress_percent(100, 200, 50), Some(50));
+        assert_eq!(progress_percent(100, 200, 0), Some(100));
     }
 
     #[test]
-    fn progress_stays_in_range_outside_the_league() {
-        assert_eq!(progress_percent(100, 200, 500), Some(0));
-        assert_eq!(progress_percent(100, 200, 50), Some(100));
-        assert_eq!(progress_percent(0, 0, 50), None);
+    fn progress_does_not_fall_as_the_league_moves_on() {
+        // The same 1h lag is a smaller share of a longer history, so the percentage never drops
+        assert!(progress_percent(0, 100_000, 3600) > progress_percent(0, 50_000, 3600));
+        assert_eq!(progress_percent(0, 0, 5), None);
+        assert_eq!(progress_percent(0, 100, 500), Some(0));
     }
 
     #[test]
