@@ -8,11 +8,22 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::async_runtime::{self, JoinHandle};
 use tauri::{AppHandle, Emitter, Manager};
 
 const INTERVAL: Duration = Duration::from_secs(5 * 60);
+
+/// The next slot on a fixed `INTERVAL` grid that starts at `slot`, skipping
+/// any slots a long pass already ran past. Keeps pulls from drifting later by
+/// the duration of each pass.
+fn next_slot(slot: Instant, now: Instant) -> Instant {
+    let mut next = slot + INTERVAL;
+    while next <= now {
+        next += INTERVAL;
+    }
+    next
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -78,6 +89,8 @@ pub struct Ctx {
     app: AppHandle,
     tool: Tool,
     mode: RunMode,
+    /// Start of the current pass on the fixed schedule.
+    slot: Mutex<Instant>,
     pub http: Client,
 }
 
@@ -135,12 +148,18 @@ impl Ctx {
                 format!("{error} - trying again on the next interval"),
             ),
         }
+        let now = Instant::now();
+        let next = {
+            let mut slot = self.slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            *slot = next_slot(*slot, now);
+            *slot
+        };
         self.emit(ToolEvent::Status {
             status: Status::Waiting {
-                next_run_at: now_ms() + INTERVAL.as_millis() as u64,
+                next_run_at: now_ms() + next.duration_since(now).as_millis() as u64,
             },
         });
-        tokio::time::sleep(INTERVAL).await;
+        tokio::time::sleep_until(tokio::time::Instant::from_std(next)).await;
         self.emit(ToolEvent::Status {
             status: Status::Running,
         });
@@ -169,6 +188,7 @@ impl Jobs {
             app: app.clone(),
             tool,
             mode,
+            slot: Mutex::new(Instant::now()),
             http: http::client().map_err(|error| error.to_string())?,
         };
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
@@ -224,5 +244,17 @@ impl Jobs {
             return true;
         }
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slots_stay_on_the_grid_however_long_a_pass_takes() {
+        let start = Instant::now();
+        assert_eq!(next_slot(start, start + Duration::from_secs(90)), start + INTERVAL);
+        assert_eq!(next_slot(start, start + INTERVAL + Duration::from_secs(1)), start + INTERVAL * 2);
     }
 }
