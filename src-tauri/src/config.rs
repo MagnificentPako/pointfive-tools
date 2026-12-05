@@ -22,6 +22,10 @@ pub struct CredentialStatus {
 trait SecretStore: Send + Sync {
     fn get(&self, key: &str) -> Result<Option<String>, String>;
     fn set(&self, key: &str, value: &str) -> Result<(), String>;
+    /// Set when secrets are kept in a plaintext file
+    fn plaintext_path(&self) -> Option<PathBuf> {
+        None
+    }
 }
 
 /// macOS Keychain, Windows Credential Manager or the Linux Secret Service.
@@ -84,11 +88,51 @@ impl SecretStore for FileStore {
         write_private(&self.path, &update_config(&existing, key, value))
             .map_err(|error| format!("Could not write {}: {error}", self.path.display()))
     }
+
+    fn plaintext_path(&self) -> Option<PathBuf> {
+        Some(self.path.clone())
+    }
+}
+
+/// The system keychain, with a plaintext file for machines where it reads fine
+/// but refuses writes (Windows "error code 8"). Reads prefer the keychain.
+struct FallbackStore {
+    primary: Box<dyn SecretStore>,
+    file: FileStore,
+}
+
+impl SecretStore for FallbackStore {
+    fn get(&self, key: &str) -> Result<Option<String>, String> {
+        match self.primary.get(key) {
+            Ok(Some(value)) => Ok(Some(value)),
+            Ok(None) | Err(_) => self.file.get(key),
+        }
+    }
+
+    fn set(&self, key: &str, value: &str) -> Result<(), String> {
+        let Err(error) = self.primary.set(key, value) else {
+            return Ok(());
+        };
+        eprintln!(
+            "keychain refused {key}, keeping it in {}: {error}",
+            self.file.path.display()
+        );
+        self.file.set(key, value)
+    }
+
+    /// Only while the file holds a secret; migration deletes it once the keychain takes them.
+    fn plaintext_path(&self) -> Option<PathBuf> {
+        let content = fs::read_to_string(&self.file.path).ok()?;
+        let values = parse_config(&content);
+        KINDS
+            .iter()
+            .any(|kind| values.contains_key(kind.config_key()))
+            .then(|| self.file.path.clone())
+    }
 }
 
 pub struct Credentials {
     store: Box<dyn SecretStore>,
-    plaintext_path: Option<PathBuf>,
     values: Mutex<HashMap<CredentialKind, String>>,
 }
 
@@ -102,21 +146,24 @@ impl Credentials {
         };
         match keyring.get(CredentialKind::PoeSession.config_key()) {
             Ok(_) => {
-                let mut files = vec![path];
+                let mut files = vec![path.clone()];
                 files.extend(legacy);
                 migrate(&keyring, &files);
-                Ok(Self::open(Box::new(keyring), None))
+                Ok(Self::open(Box::new(FallbackStore {
+                    primary: Box::new(keyring),
+                    file: FileStore { path },
+                })))
             }
             Err(error) => {
                 eprintln!("no system keychain available: {error}");
-                let store = FileStore { path: path.clone() };
+                let store = FileStore { path };
                 migrate(&store, &legacy);
-                Ok(Self::open(Box::new(store), Some(path)))
+                Ok(Self::open(Box::new(store)))
             }
         }
     }
 
-    fn open(store: Box<dyn SecretStore>, plaintext_path: Option<PathBuf>) -> Self {
+    fn open(store: Box<dyn SecretStore>) -> Self {
         let mut values = HashMap::new();
         for kind in KINDS {
             match store.get(kind.config_key()) {
@@ -129,7 +176,6 @@ impl Credentials {
         }
         Self {
             store,
-            plaintext_path,
             values: Mutex::new(values),
         }
     }
@@ -143,8 +189,8 @@ impl Credentials {
             poe_session: self.get(CredentialKind::PoeSession).is_some(),
             session: self.get(CredentialKind::Session).is_some(),
             plaintext_path: self
-                .plaintext_path
-                .as_ref()
+                .store
+                .plaintext_path()
                 .map(|path| path.display().to_string()),
         }
     }
@@ -155,7 +201,10 @@ impl Credentials {
             return Err(format!("{} must not be empty", kind.display_name()));
         }
         if value.chars().any(char::is_control) {
-            return Err(format!("{} contains invalid characters", kind.display_name()));
+            return Err(format!(
+                "{} contains invalid characters",
+                kind.display_name()
+            ));
         }
         let mut values = self.values.lock().unwrap();
         self.store.set(kind.config_key(), value)?;
@@ -308,7 +357,10 @@ mod tests {
         let store = MemoryStore::default();
         migrate(&store, std::slice::from_ref(&path));
         assert_eq!(store.get("POESESSID").unwrap().as_deref(), Some("abc"));
-        assert_eq!(store.get("PF_REFRESH_TOKEN").unwrap().as_deref(), Some("token"));
+        assert_eq!(
+            store.get("PF_REFRESH_TOKEN").unwrap().as_deref(),
+            Some("token")
+        );
         assert!(!path.exists());
     }
 
@@ -364,14 +416,54 @@ mod tests {
 
     #[test]
     fn credentials_serve_saved_values_and_reject_blank_ones() {
-        let credentials = Credentials::open(Box::new(MemoryStore::default()), None);
+        let credentials = Credentials::open(Box::new(MemoryStore::default()));
         assert_eq!(credentials.get(CredentialKind::Session), None);
         assert!(credentials.save(CredentialKind::Session, "  ").is_err());
-        credentials.save(CredentialKind::Session, " token\n").unwrap();
+        credentials
+            .save(CredentialKind::Session, " token\n")
+            .unwrap();
         assert_eq!(
             credentials.get(CredentialKind::Session).as_deref(),
             Some("token")
         );
+    }
+
+    #[test]
+    fn a_refused_keychain_write_lands_in_the_file_and_reads_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(CONFIG_FILE);
+        let store = || FallbackStore {
+            primary: Box::new(MemoryStore {
+                reject_writes: true,
+                ..MemoryStore::default()
+            }),
+            file: FileStore { path: path.clone() },
+        };
+        assert_eq!(store().plaintext_path(), None);
+        store().set("PF_REFRESH_TOKEN", "token").unwrap();
+        assert_eq!(
+            store().get("PF_REFRESH_TOKEN").unwrap().as_deref(),
+            Some("token")
+        );
+        assert_eq!(store().plaintext_path(), Some(path.clone()));
+        let credentials = Credentials::open(Box::new(store()));
+        assert_eq!(
+            credentials.get(CredentialKind::Session).as_deref(),
+            Some("token")
+        );
+    }
+
+    #[test]
+    fn an_accepted_keychain_write_stays_out_of_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(CONFIG_FILE);
+        let store = FallbackStore {
+            primary: Box::new(MemoryStore::default()),
+            file: FileStore { path: path.clone() },
+        };
+        store.set("POESESSID", "abc").unwrap();
+        assert!(!path.exists());
+        assert_eq!(store.get("POESESSID").unwrap().as_deref(), Some("abc"));
     }
 
     // Uses a separate service name so it never touches the app's real entries
@@ -401,13 +493,20 @@ mod tests {
 
     #[test]
     fn updates_a_key_in_place_and_keeps_other_lines() {
-        let updated = update_config("# keep\nPOESESSID=old\nBPL_TOKEN=token\n", "POESESSID", "new");
+        let updated = update_config(
+            "# keep\nPOESESSID=old\nBPL_TOKEN=token\n",
+            "POESESSID",
+            "new",
+        );
         assert_eq!(updated, "# keep\nPOESESSID=new\nBPL_TOKEN=token\n");
     }
 
     #[test]
     fn appends_a_missing_key() {
         assert_eq!(update_config("", "BPL_TOKEN", "t"), "BPL_TOKEN=t\n");
-        assert_eq!(update_config("A=1\n", "BPL_TOKEN", "t"), "A=1\nBPL_TOKEN=t\n");
+        assert_eq!(
+            update_config("A=1\n", "BPL_TOKEN", "t"),
+            "A=1\nBPL_TOKEN=t\n"
+        );
     }
 }

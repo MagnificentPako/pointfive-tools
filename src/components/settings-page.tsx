@@ -32,8 +32,8 @@ export function SettingsPage() {
           <div role="alert" className="mt-2 alert alert-soft alert-warning">
             <div>
               <p>
-                No system keychain found, so credentials are stored unencrypted
-                in this file:
+                The system keychain is not available, so credentials are stored
+                unencrypted in this file:
               </p>
               <p className="font-mono text-xs break-all">
                 {status.plaintext_path}
